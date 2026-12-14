@@ -1,0 +1,2704 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+  <title>Pesebre personal · Figuras</title>
+<style>
+/* ============================================================
+   BASE
+   ============================================================ */
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #05070d;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: #fff;
+  -webkit-tap-highlight-color: transparent;
+  background:
+    radial-gradient(1200px 700px at 50% 18%, #12233d 0%, #070b14 55%, #05070d 100%);
+}
+
+button { font-family: inherit; }
+
+/* ============================================================
+   ESCENARIO 9:16
+   - Escritorio: caja 9:16 centrada, lo más alta posible.
+   - Móvil vertical: ocupa toda la pantalla.
+   ============================================================ */
+#app {
+  position: relative;
+  width: min(calc(100vw - 24px), calc((100dvh - 24px) * 9 / 16));
+  height: min(calc(100dvh - 24px), calc((100vw - 24px) * 16 / 9));
+  overflow: hidden;
+  border-radius: 20px;
+  background: #0b1a2b;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .65);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  isolation: isolate;
+}
+
+@media (max-width: 760px) and (orientation: portrait) and (max-aspect-ratio: 3/4) {
+  #app {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* Fondos en dos capas para el fundido (fade) */
+.fondo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity .55s ease;
+  pointer-events: none;
+  will-change: opacity;
+}
+.fondo.visible { opacity: 1; }
+
+/* Jingle Red estático fijo arriba */
+#staticJingleRed {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  max-width: min(130px, calc(var(--u, 5px) * 26));
+  opacity: 1;
+  transition: opacity .55s ease;
+  pointer-events: none;
+  will-change: opacity;
+}
+#staticJingleRed.fade-out { opacity: 0; }
+
+/* Tooltip */
+#tooltip {
+  position: absolute;
+  background-color: rgba(0, 0, 0, .7);
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 5px;
+  font-size: max(9px, calc(var(--u, 5px) * 1.8));
+  white-space: nowrap;
+  z-index: 50;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .3s ease, visibility .3s ease, transform .2s ease;
+  transform: translate(-50%, -100%); /* Posicionado arriba del elemento */
+}
+#tooltip.visible { opacity: 1; visibility: visible; }
+#tooltip { pointer-events: none; }
+
+/* Capa que contiene las bolas */
+#capaBolas {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+/* Bolas: diámetro calculado en JS. aspect-ratio mantiene el círculo. */
+.bola {
+  position: absolute;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 20;
+  transition: transform .18s ease, filter .18s ease;
+  will-change: transform, filter;
+}
+.bola img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .55));
+}
+.bola.activa {
+  z-index: 26;
+  transform: translate(-50%, -50%) scale(1.14);
+  filter: brightness(1.16) drop-shadow(0 0 12px rgba(255, 232, 150, .95));
+}
+  /* Figura de repuesto si falta la imagen */
+.bola.sin-imagen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, 0) 26%),
+    radial-gradient(circle at 38% 34%, #ff9a9a 0%, #d21f2c 48%, #7d0b13 100%);
+  box-shadow: inset -5px -7px 12px rgba(0, 0, 0, .35), 0 4px 8px rgba(0, 0, 0, .45);
+}
+.bola.sin-imagen img { display: none; }
+
+/* ============================================================
+   VIDEO JINGLE (ahora fuera del reproductor)
+   Se muestra arriba, sobre el fondo y bajo las bolas.
+   ============================================================ */
+#videoJingle {
+  position: absolute;
+  left: var(--vid-x, 30%);
+  top: var(--vid-y, 5%);
+  /* Tamaño reducido manteniendo el 9:16 completo (sin recortar contenido). */
+  height: var(--vid-h, 28%);
+  width: auto;
+  aspect-ratio: 9 / 16;
+  z-index: 25; /* Sobre fondos, bajo bolas */
+  display: block;
+  object-fit: contain;
+  object-position: center;
+  background: transparent;
+  border-radius: calc(var(--u, 5px) * 2);
+  border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: 0 6px 16px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.1);
+  opacity: 0;
+  transition: opacity .55s ease;
+  will-change: opacity;
+  pointer-events: none;
+}
+#videoJingle.visible { opacity: 1; }
+
+/* ============================================================
+   VENGALAS (5 luces de chispa al activar Luz)
+   Capa decorativa: no bloquea el puntero ni la interacción.
+   ============================================================ */
+#vengalas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 23; /* Sobre el fondo/figuras, bajo el video y la tarjeta */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .45s ease;
+  mix-blend-mode: screen;
+}
+#vengalas.activa { opacity: 1; }
+
+/* ============================================================
+   PISTA: "activa el mensaje"
+   Etiqueta animada que invita a tocar/pasar el cursor por la estrella.
+   No bloquea la interacción y se oculta al primer toque o hover.
+   ============================================================ */
+#pistaJingle {
+  position: absolute;
+  top: calc(9% + var(--u, 5px) * 1.2);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 34; /* Sobre estrellas de deseos y video, bajo botones */
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--u, 5px) * .25);
+  width: max-content;
+  max-width: 84%;
+  box-sizing: border-box;
+  padding: calc(var(--u, 5px) * 1.1) calc(var(--u, 5px) * 2.1);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 226, 150, .55);
+  background: linear-gradient(165deg, rgba(20, 32, 58, .9), rgba(8, 12, 22, .92));
+  color: #ffe9b0;
+  font-size: max(10px, calc(var(--u, 5px) * 2.15));
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .14);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .4s ease, visibility .4s ease;
+  animation: flotarPista 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+#pistaJingle.visible { opacity: 1; visibility: visible; }
+#pistaJingle .pista__brillo {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 0 rgba(255, 222, 130, .55);
+  animation: pulsoPista 2.8s ease-in-out infinite;
+}
+@keyframes flotarPista {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -4px); }
+}
+@keyframes pulsoPista {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 222, 130, .45); }
+  50% { box-shadow: 0 0 0 calc(var(--u, 5px) * 1.2) rgba(255, 222, 130, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #pistaJingle,
+  #pistaJingle .pista__brillo { animation: none; }
+}
+
+/* ============================================================
+   FIRMA DISCRETA
+   Borde inferior izquierdo, sin capturar el puntero.
+   ============================================================ */
+#creditos {
+  position: absolute;
+  left: calc(var(--u, 5px) * 3);
+  bottom: calc(var(--u, 5px) * 1.1);
+  z-index: 35;
+  margin: 0;
+  max-width: 62%;
+  font-size: max(7px, calc(var(--u, 5px) * 1.55));
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: .015em;
+  color: rgba(255, 255, 255, .62);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 6px rgba(0, 0, 0, .7);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ============================================================
+   TARJETA GLASSMORPHISM
+   Posición y tamaño configurables desde JS (CONFIG.TARJETA).
+   No recibe eventos: la detección depende solo de las bolas.
+   ============================================================ */
+
+/* ===== Efecto glassmorphism (código base obligatorio) ===== */
+.glass {
+  --glass-fondo: rgba(12, 42, 102, 0.34);
+  --glass-brillo: rgba(255, 255, 255, 0.16);
+  --glass-borde: rgba(255, 255, 255, 0.30);
+  --glass-radio: 34px;
+  --glass-blur: 14px;
+
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+
+  background:
+    linear-gradient(
+      155deg,
+      var(--glass-brillo) 0%,
+      rgba(255, 255, 255, 0.03) 55%
+    ),
+    var(--glass-fondo);
+
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(130%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(130%);
+
+  border: 1px solid var(--glass-borde);
+  border-radius: var(--glass-radio);
+
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.18),
+    0 0 26px rgba(140, 185, 255, 0.16),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+
+  color: #fff;
+}
+
+/* Alternativa si el navegador no soporta backdrop-filter */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background:
+      linear-gradient(155deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)),
+      rgba(11, 37, 90, 0.93);
+    border-color: rgba(255, 255, 255, 0.36);
+  }
+}
+
+/* Ajustes propios de la tarjeta (dimensiones, posición, tipografía) */
+#tarjeta {
+  position: absolute;
+  left: var(--tar-x, 4%);
+  bottom: var(--tar-y, 2.5%);
+  width: var(--tar-w, 92%);
+  max-height: var(--tar-h, 17.5%);
+  padding: calc(var(--u, 5px) * 3.1) calc(var(--u, 5px) * 3.6);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u, 5px) * 3);
+  z-index: 30;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(calc(var(--u, 5px) * 4)) scale(.985);
+  transition:
+    opacity .35s ease,
+    transform .35s cubic-bezier(.2, .8, .2, 1),
+    visibility .35s;
+  box-sizing: border-box;
+  /* El radio, transparencias, desenfoque y sombras son los de .glass. */
+}
+#tarjeta.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+
+.tarjeta__figura {
+  flex: 0 0 auto;
+  width: calc(var(--u, 5px) * 13);
+  height: calc(var(--u, 5px) * 13);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .24), rgba(255, 255, 255, .05) 62%);
+  border: 1px solid rgba(255, 255, 255, .20);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, .22);
+  overflow: hidden;
+}
+.tarjeta__figura img {
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35));
+}
+.tarjeta__texto {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u, 5px) * .8);
+}
+.tarjeta__texto.entra { animation: tarjetaEntra .42s ease both; }
+
+@keyframes tarjetaEntra {
+  from { opacity: .2; transform: translateY(6px); }
+  to   { opacity: 1;  transform: translateY(0); }
+}
+
+.tarjeta__nombre {
+  margin: 0;
+  font-size: calc(var(--u, 5px) * 3.8);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: .01em;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tarjeta__frase {
+  margin: 0;
+  font-size: calc(var(--u, 5px) * 2.85);
+  line-height: 1.32;
+  color: rgba(235, 244, 255, .94);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tarjeta__detalle {
+  font-size: calc(var(--u, 5px) * 2.55);
+  line-height: 1.25;
+  color: #ffe2a6;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tarjeta__detalle[hidden],
+.tarjeta__frase[hidden] { display: none; }
+
+/* En pantallas muy pequeñas la tarjeta gana algo de altura útil */
+@media (max-width: 420px) and (orientation: portrait) {
+  #tarjeta { padding: calc(var(--u, 4px) * 3.2) calc(var(--u, 4px) * 3.4); }
+  .tarjeta__figura { width: calc(var(--u, 4px) * 12); height: calc(var(--u, 4px) * 12); }
+}
+
+/* ============================================================
+   MODO DESEO SECRETO
+   ============================================================ */
+
+/* Botón discreto para pedir un deseo */
+#btnDeseo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: auto;
+  transform: none;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u, 5px) * .8);
+  min-height: max(34px, calc(var(--u, 5px) * 8));
+  padding: 0 calc(var(--u, 5px) * 2);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 225, 150, .42);
+  background: linear-gradient(160deg, rgba(28, 45, 74, .92), rgba(7, 13, 24, .94));
+  color: #ffe9b0;
+  font-size: max(10px, calc(var(--u, 5px) * 2));
+  font-weight: 800;
+  letter-spacing: .02em;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .14);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  touch-action: manipulation;
+  transition: transform .15s ease, filter .2s ease;
+}
+#btnDeseo:hover { filter: brightness(1.12); }
+#btnDeseo:active { transform: scale(.95); }
+#btnDeseo:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }
+#btnDeseo .icono {
+  font-size: 1.25em;
+  line-height: 1;
+  color: #ffdf8a;
+  text-shadow: 0 0 8px rgba(255, 205, 90, .9);
+}
+#btnDeseo .contador {
+  min-width: 1.7em;
+  height: 1.7em;
+  padding: 0 .35em;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #ffdf8a;
+  color: #2a1700;
+  font-size: .82em;
+  font-weight: 900;
+}
+#btnDeseo .contador[hidden] { display: none; }
+
+/* Estrellas de deseos dentro del árbol */
+#capaDeseos {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  pointer-events: none;
+}
+.estrella-deseo {
+  position: absolute;
+  width: max(24px, calc(var(--u, 5px) * 5));
+  height: max(24px, calc(var(--u, 5px) * 5));
+  padding: 0;
+  border: 0;
+  /* Zona de toque generosa; el brillo envuelve la estrella dibujada. */
+  background: radial-gradient(circle at 50% 50%, rgba(255, 232, 160, .22) 0%, rgba(4, 8, 16, .18) 42%, rgba(4, 8, 16, 0) 72%);
+  color: #ffedb4;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  pointer-events: auto;
+  filter:
+    drop-shadow(0 0 3px rgba(0, 0, 0, .85))
+    drop-shadow(0 0 6px rgba(255, 214, 120, .95));
+  animation: deseoTitila 3.6s ease-in-out infinite;
+  animation-delay: var(--retardo, 0s);
+  transition: transform .18s ease, filter .18s ease;
+  touch-action: manipulation;
+}
+.estrella-deseo svg { width: 60%; height: 60%; display: block; }
+.estrella-deseo:hover,
+.estrella-deseo:focus-visible {
+  transform: translate(-50%, -50%) scale(1.35);
+  filter:
+    drop-shadow(0 0 4px rgba(0, 0, 0, .9))
+    drop-shadow(0 0 11px rgba(255, 232, 160, 1));
+  outline: none;
+}
+.estrella-deseo.nueva {
+  animation:
+    deseoNace .8s cubic-bezier(.2, .9, .3, 1.5) both,
+    deseoTitila 3.6s ease-in-out .8s infinite;
+  animation-delay: 0s, .8s;
+}
+@keyframes deseoTitila {
+  0%, 100% { opacity: .78; }
+  50%      { opacity: 1; }
+}
+@keyframes deseoNace {
+  0%   { transform: translate(-50%, -50%) scale(0) rotate(-40deg); }
+  60%  { transform: translate(-50%, -50%) scale(1.5) rotate(8deg); }
+  100% { transform: translate(-50%, -50%) scale(1) rotate(0); }
+}
+
+/* Burbuja que muestra el deseo de una estrella */
+#burbujaDeseo {
+  position: absolute;
+  z-index: 65;
+  max-width: min(72%, calc(var(--u, 5px) * 56));
+  padding: calc(var(--u, 5px) * 1.5) calc(var(--u, 5px) * 2.2);
+  border-radius: calc(var(--u, 5px) * 2);
+  background: rgba(7, 12, 22, .95);
+  border: 1px solid rgba(255, 225, 150, .45);
+  color: #fff7dc;
+  font-size: max(11px, calc(var(--u, 5px) * 2.2));
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -100%) scale(.94);
+  transition: opacity .22s ease, transform .22s ease, visibility .22s;
+  pointer-events: none;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .5);
+}
+#burbujaDeseo.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, -100%) scale(1);
+}
+#burbujaDeseo::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  transform: translateX(-50%) rotate(45deg);
+  background: rgba(7, 12, 22, .95);
+  border-right: 1px solid rgba(255, 225, 150, .45);
+  border-bottom: 1px solid rgba(255, 225, 150, .45);
+}
+#burbujaDeseo.abajo { transform: translate(-50%, 0) scale(.94); }
+#burbujaDeseo.abajo.visible { transform: translate(-50%, 0) scale(1); }
+#burbujaDeseo.abajo::after {
+  bottom: auto;
+  top: -6px;
+  transform: translateX(-50%) rotate(225deg);
+}
+
+/* Oscurecer las luces y mostrar el formulario */
+#deseoOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: max(10px, calc(var(--u, 5px) * 3));
+  background:
+    radial-gradient(120% 90% at 50% 30%, rgba(8, 14, 26, .55) 0%, rgba(2, 5, 11, .9) 100%);
+  -webkit-backdrop-filter: blur(3px) brightness(.72);
+  backdrop-filter: blur(3px) brightness(.72);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .3s ease, visibility .3s;
+}
+#deseoOverlay.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.deseo__panel {
+  position: relative;
+  width: min(100%, calc(var(--u, 5px) * 88));
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--u, 5px) * 3.4) calc(var(--u, 5px) * 3.4) calc(var(--u, 5px) * 2.8);
+  border-radius: calc(var(--u, 5px) * 3.4);
+  background: linear-gradient(165deg, rgba(24, 38, 63, .985) 0%, rgba(7, 13, 24, .995) 100%);
+  border: 1px solid rgba(255, 225, 150, .32);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .12);
+  text-align: center;
+  transform: translateY(12px) scale(.97);
+  transition: transform .32s cubic-bezier(.2, .8, .2, 1);
+}
+#deseoOverlay.visible .deseo__panel { transform: none; }
+
+.deseo__cerrar {
+  position: absolute;
+  top: calc(var(--u, 5px) * 1.4);
+  right: calc(var(--u, 5px) * 1.4);
+  width: max(30px, calc(var(--u, 5px) * 7));
+  height: max(30px, calc(var(--u, 5px) * 7));
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .1);
+  color: rgba(255, 255, 255, .8);
+  font-size: max(14px, calc(var(--u, 5px) * 2.6));
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.deseo__cerrar:hover { background: rgba(255, 255, 255, .18); color: #fff; }
+
+.deseo__eyebrow {
+  margin: 0 0 calc(var(--u, 5px) * .8);
+  font-size: max(9px, calc(var(--u, 5px) * 1.8));
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: rgba(255, 224, 150, .85);
+}
+.deseo__panel h2 {
+  margin: 0 0 calc(var(--u, 5px) * 1);
+  font-size: max(18px, calc(var(--u, 5px) * 4.6));
+  line-height: 1.15;
+  color: #fff2c9;
+  text-shadow: 0 0 18px rgba(255, 205, 90, .3);
+}
+.deseo__texto {
+  margin: 0 0 calc(var(--u, 5px) * 2.2);
+  font-size: max(12px, calc(var(--u, 5px) * 2.4));
+  line-height: 1.4;
+  color: rgba(233, 242, 255, .88);
+}
+.deseo__label {
+  display: block;
+  margin-bottom: calc(var(--u, 5px) * .7);
+  text-align: left;
+  font-size: max(10px, calc(var(--u, 5px) * 2));
+  font-weight: 700;
+  color: rgba(255, 255, 255, .72);
+}
+#deseoTexto {
+  display: block;
+  width: 100%;
+  min-height: calc(var(--u, 5px) * 12);
+  resize: none;
+  padding: calc(var(--u, 5px) * 1.6) calc(var(--u, 5px) * 1.8);
+  border-radius: calc(var(--u, 5px) * 1.8);
+  border: 1px solid rgba(255, 255, 255, .22);
+  background: rgba(255, 255, 255, .07);
+  color: #fff;
+  font: inherit;
+  font-size: max(13px, calc(var(--u, 5px) * 2.5));
+  line-height: 1.35;
+  outline: none;
+  transition: border-color .18s ease, box-shadow .18s ease;
+  /* El escenario global bloquea la selección; el campo de escritura no. */
+  -webkit-user-select: text;
+  user-select: text;
+}
+#deseoTexto::placeholder { color: rgba(255, 255, 255, .42); }
+#deseoTexto:focus {
+  border-color: rgba(255, 220, 140, .8);
+  box-shadow: 0 0 0 3px rgba(255, 215, 130, .16);
+}
+
+.deseo__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(var(--u, 5px) * .9);
+  margin-top: calc(var(--u, 5px) * 1.6);
+}
+.deseo__chip {
+  padding: calc(var(--u, 5px) * .8) calc(var(--u, 5px) * 1.4);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 225, 150, .3);
+  background: rgba(255, 225, 150, .08);
+  color: rgba(255, 240, 205, .92);
+  font-size: max(10px, calc(var(--u, 5px) * 1.95));
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background .16s ease, transform .16s ease;
+}
+.deseo__chip:hover { background: rgba(255, 225, 150, .18); }
+.deseo__chip:active { transform: scale(.95); }
+
+.deseo__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u, 5px) * 1.2);
+  justify-content: center;
+  margin-top: calc(var(--u, 5px) * 2.2);
+}
+.deseo__acciones button {
+  min-height: max(40px, calc(var(--u, 5px) * 9));
+  padding: 0 calc(var(--u, 5px) * 2.4);
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: max(12px, calc(var(--u, 5px) * 2.3));
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .14s ease, filter .16s ease, background .16s ease;
+}
+.deseo__acciones button:active { transform: scale(.96); }
+#deseoGuardar,
+#deseoVer {
+  background: linear-gradient(180deg, #ffe08a 0%, #f3b53a 55%, #e39a1f 100%);
+  color: #2a1700;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .55);
+}
+#deseoGuardar:hover,
+#deseoVer:hover { filter: brightness(1.06); }
+.deseo__acciones .secundario {
+  background: rgba(255, 255, 255, .08);
+  border-color: rgba(255, 255, 255, .26);
+  color: #fff;
+}
+.deseo__acciones .secundario:hover { background: rgba(255, 255, 255, .16); }
+
+.deseo__nota {
+  min-height: 1.2em;
+  margin: calc(var(--u, 5px) * 1.4) 0 0;
+  font-size: max(11px, calc(var(--u, 5px) * 2));
+  color: #ffb3b3;
+}
+
+.deseo__pie {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u, 5px) * 1.2);
+  margin: calc(var(--u, 5px) * 1.8) 0 0;
+  font-size: max(10px, calc(var(--u, 5px) * 1.9));
+  color: rgba(255, 255, 255, .55);
+}
+.enlace {
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, .58);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.enlace:hover { color: #fff; }
+.enlace.peligro { color: #ff9d9d; font-weight: 800; }
+
+/* Pantalla de confirmación */
+.deseo__exito[hidden] { display: none; }
+.deseo__exitoEstrella {
+  font-size: max(40px, calc(var(--u, 5px) * 10));
+  line-height: 1;
+  color: #ffe08a;
+  text-shadow: 0 0 22px rgba(255, 205, 90, .95);
+  animation: deseoLate .7s cubic-bezier(.2, .9, .3, 1.5) both;
+}
+@keyframes deseoLate {
+  0%   { transform: scale(.2) rotate(-30deg); opacity: 0; }
+  60%  { transform: scale(1.25) rotate(6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.deseo__exitoTexto {
+  margin: 0 0 calc(var(--u, 5px) * 1);
+  font-size: max(13px, calc(var(--u, 5px) * 2.5));
+  line-height: 1.4;
+  color: #fff2c9;
+  font-style: italic;
+}
+
+/* Estrella fugaz del modo deseo */
+#estrellaFugaz {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  width: max(5px, calc(var(--u, 5px) * 1.2));
+  height: max(5px, calc(var(--u, 5px) * 1.2));
+  border-radius: 50%;
+  background: #fffbe0;
+  box-shadow: 0 0 10px 3px #ffe38a, 0 0 26px 10px rgba(255, 196, 58, .75);
+  z-index: 95;
+  opacity: 0;
+  pointer-events: none;
+}
+#estrellaFugaz::before {
+  content: "";
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: calc(var(--u, 5px) * 22);
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 244, 200, .95), rgba(255, 244, 200, 0));
+}
+#estrellaFugaz.vuela { animation: deseoVuela 1.5s cubic-bezier(.25, .6, .3, 1) both; }
+@keyframes deseoVuela {
+  0%   { left: 50%; top: 0%;  opacity: 0; }
+  8%   { opacity: 1; }
+  70%  { opacity: 1; }
+  100% { left: 105%; top: 50%; opacity: 0; }
+}
+
+@media (max-height: 560px) {
+  #deseoOverlay { align-items: start; padding-top: calc(var(--u, 5px) * 2); }
+}
+
+/* Accesibilidad: menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+  .fondo, .bola, #tarjeta, .tarjeta__texto.entra, #staticJingleRed, #videoJingle, #tooltip, .tarjeta__figura {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+  #btnDeseo, .estrella-deseo, #burbujaDeseo, #deseoOverlay, .deseo__panel {
+    transition-duration: .01ms !important;
+  }
+  .estrella-deseo, .estrella-deseo.nueva, .deseo__exitoEstrella, #estrellaFugaz.vuela {
+    animation: none !important;
+    opacity: 1;
+  }
+}
+</style>
+</head>
+<body>
+
+  <div id="app" aria-label="Pesebre personal interactivo con figuras">
+
+  <!-- (Imagen fija superior eliminada) -->
+
+  <!-- Tooltip -->
+  <div id="tooltip" aria-hidden="true">Pulse para escuchar o detener el jingle</div>
+
+  <!-- Fondos (dos capas para el fundido) -->
+  <div class="fondo" id="fondoA" aria-hidden="true"></div>
+  <div class="fondo" id="fondoB" aria-hidden="true"></div>
+
+  <!-- Vengalas: 5 luces de colores al activar Luz -->
+  <canvas id="vengalas" aria-hidden="true"></canvas>
+
+  <!-- Pista para activar el mensaje (se oculta al primer toque/hover) -->
+  <div id="pistaJingle" role="note">
+    Toca la estrella
+    <span class="pista__brillo" aria-hidden="true"></span>
+  </div>
+
+  <!-- Figuras -->
+  <div id="capaBolas" aria-hidden="false"></div>
+
+  <!-- Estrellas de deseos y burbuja para leerlos -->
+  <div id="capaDeseos" aria-hidden="false"></div>
+  <div id="burbujaDeseo" role="status" aria-live="polite"></div>
+
+  <!-- Botón del modo Deseo secreto -->
+  <button id="btnDeseo" type="button" aria-haspopup="dialog" aria-label="Pide un deseo" title="Pide un deseo">
+    <span class="icono" aria-hidden="true">✦</span>
+    <span>Pide un deseo</span>
+    <span id="deseoContador" class="contador" hidden></span>
+  </button>
+
+  <!-- Modo Deseo secreto -->
+  <div id="deseoOverlay" aria-hidden="true">
+    <div id="estrellaFugaz" aria-hidden="true"></div>
+    <div class="deseo__panel" role="dialog" aria-modal="true" aria-labelledby="deseoTitulo">
+      <button id="deseoCerrar" class="deseo__cerrar" type="button" aria-label="Cerrar">✕</button>
+
+      <div id="deseoForm">
+        <p class="deseo__eyebrow">Modo deseo secreto</p>
+        <h2 id="deseoTitulo">Pide un deseo</h2>
+        <p class="deseo__texto">Escribe tu deseo y el pesebre lo convertirá en una estrella.</p>
+        <label class="deseo__label" for="deseoTexto">Tu deseo</label>
+        <textarea id="deseoTexto" rows="2" maxlength="120" placeholder="Deseo salud para mi familia…"></textarea>
+        <div class="deseo__chips" id="deseoChips" aria-label="Ideas para tu deseo"></div>
+        <p class="deseo__nota" id="deseoNota" role="status" aria-live="polite"></p>
+        <div class="deseo__acciones">
+          <button id="deseoGuardar" type="button">Colocar mi estrella ✦</button>
+          <button id="deseoCancelar" type="button" class="secundario">Ahora no</button>
+        </div>
+      </div>
+
+      <div id="deseoExito" class="deseo__exito" hidden>
+        <div class="deseo__exitoEstrella" aria-hidden="true">✦</div>
+        <h2>Tu deseo ya brilla en el pesebre</h2>
+        <p class="deseo__exitoTexto" id="deseoExitoTexto"></p>
+        <div class="deseo__acciones">
+          <button id="deseoVer" type="button">Verlo en el pesebre</button>
+          <button id="deseoCerrar2" type="button" class="secundario">Cerrar</button>
+        </div>
+      </div>
+
+      <p class="deseo__pie">
+        <span id="deseoResumen"></span>
+        <button id="deseoBorrar" type="button" class="enlace">Borrar todos</button>
+      </p>
+    </div>
+    <p>Profe</p>
+  </div>
+
+  <!-- Video Jingle (ahora mostrado arriba) -->
+  <video id="videoJingle" muted playsinline preload="metadata" controlslist="nodownload noplaybackrate noremoteplayback" disablepictureinpicture></video>
+  <!-- El audio va separado del video para evitar bloqueos al cambiar de figura. -->
+  <audio id="audioJingle" preload="auto"></audio>
+
+  <!-- Tarjeta de la figura (glassmorphism) -->
+  <section id="tarjeta" class="glass" aria-hidden="true" aria-live="polite">
+    <div class="tarjeta__figura">
+      <img id="tarjetaIcono" src="" alt="" draggable="false">
+    </div>
+    <div class="tarjeta__texto" id="tarjetaTexto">
+      <h2 class="tarjeta__nombre" id="tarjetaNombre"></h2>
+      <p class="tarjeta__frase" id="tarjetaFrase"></p>
+      <div class="tarjeta__detalle" id="tarjetaDetalle"></div>
+    </div>
+
+  </section>
+
+  <!-- Firma discreta en el borde inferior izquierdo -->
+  <p id="creditos">Diseñada por Edgar Herrera con tecnología Pollinations</p>
+
+</div>
+
+<noscript>
+  <p style="position:fixed;inset:0;display:grid;place-items:center;background:#05070d;color:#fff;margin:0;padding:24px;text-align:center;">
+    Esta aplicación necesita JavaScript activado para funcionar.
+  </p>
+</noscript>
+
+<script>
+/* ============================================================================
+   1) CONFIGURACIÓN
+   Edita aquí lo que necesites. Todas las zonas son porcentajes.
+   - ZONA_ARBOL, ESTRELLA: porcentajes de la IMAGEN de fondo (0-100).
+   - ZONA_REPRODUCTOR y ZONA_TARJETA: porcentajes del ESCENARIO 9:16 (0-100).
+   ============================================================================ */
+
+/* Lista de figuras = nombres de archivo (sin .png) de la carpeta Estrella.
+    Añade o quita nombres aquí y actualiza FIGURAS si quieres su tarjeta. */
+const FIGURAS = [
+  "Luz"
+];
+
+/* Información de la tarjeta, indexada por el nombre de la figura.
+    Si un nombre no está aquí, la tarjeta mostrará únicamente ese nombre. */
+const MAPA_FIGURAS = {
+  Red: { nombre: "Proyecto Descartes", frase: "Una esfera navideña que reúne a toda la red.", detalle: "Esfera del proyecto" },
+  Luz: { nombre: "", frase: "Navidad cisnereña: Alegría, amor férreo, olor a miel.", detalle: "Natilla, buñuelos y manjar blanco" }
+  
+};
+
+/* Recursos (fondo y jingle) asociados a cada figura. El nombre de la figura
+   sirve para la imagen Estrella/<figura>.png, pero su fondo y su jingle
+   pueden tener otro nombre. Si una figura no aparece aquí, se usan sus
+   propios nombres (Fondos/<figura>.png y Jingles/<figura>.mp4). */
+const RECURSOS_FIGURA = {
+  Luz: { fondo: "Vil", jingle: "Vil" }
+};
+
+function fondoDe(nombre) {
+  const r = RECURSOS_FIGURA[nombre];
+  return (r && r.fondo) || nombre;
+}
+
+function jingleDe(nombre) {
+  const r = RECURSOS_FIGURA[nombre];
+  return (r && r.jingle) || nombre;
+}
+
+/* Algunos jingles tienen un nombre lógico distinto al archivo en disco.
+   El estado de reposo se llama "Red" (por su póster Red.png), pero su video
+   genérico ("Les deseamos Feliz Navidad 2027") está en Jingles/Luz.mp4. */
+const ARCHIVO_JINGLE = {
+  Red: { video: "Luz", poster: "Red" }
+};
+
+/* Zona del árbol: polígono en % de la IMAGEN de fondo (0-100).
+   Por defecto es un polígono de 7 puntos que se ajusta al abeto.
+   Para usar un triángulo simple, deja solo 3 puntos:
+   [vértice superior, base derecha, base izquierda]. */
+const ZONA_ARBOL = [
+  { x: 17.5, y: 13.5 },  // vértice superior (punta del árbol)
+  { x: 31,   y: 31   },  // hombro derecho
+  { x: 47,   y: 55   },  // hombro derecho inferior
+  { x: 53,   y: 79   },  // base derecha
+  { x: -2,   y: 79   },  // base izquierda (puede salir del borde)
+  { x: 0,    y: 55   },  // hombro izquierdo inferior
+  { x: 8,    y: 32   }   // hombro izquierdo
+];
+
+/* Zona de la estrella: círculo en % de la IMAGEN.
+   x,y = centro; radio = % del ancho de la imagen. */
+const ESTRELLA = { x: 18, y: 8.2, radio: 7.5 };
+
+/* Reproductor: % del ESCENARIO (x,y = esquina superior izquierda).
+   El video ahora se muestra aparte, solo los controles están aquí. */
+// Controles alineados con el borde superior de la tarjeta glassmorphism.
+const ZONA_REPRODUCTOR = { x: 58.5, y: 85, ancho: 37.5, alto: 12 };
+
+/* Video Jingle: % del ESCENARIO (x,y = esquina superior izquierda).
+   `alto` reduce el pergamino completo (9:16); `ancho` solo delimita la zona
+   que deben evitar las estrellas de deseos. */
+const ZONA_VIDEO = { x: 0, y: 0, ancho: 28, alto: 28 };
+
+/* Tarjeta: % del ESCENARIO. x = izquierda, inferior = separación desde abajo,
+   ancho = ancho, altoMax = altura máxima (el contenido manda). */
+const ZONA_TARJETA = { x: 4, inferior: 2.5, ancho: 92, altoMax: 17.5 };
+
+/* Parámetros del algoritmo de colocación de bolas. */
+const COLOCACION = {
+  margenEntreBolas: 0.06,      // separación extra entre bolas (fracción del diámetro)
+  margenBordeZona: 0.012,      // margen interior respecto al polígono (fracción del ancho)
+  margenBordeEscenario: 0.012, // margen respecto al borde visible (fracción del ancho)
+  diametroMaxPctAlto: 9,       // diámetro máximo inicial (% del alto del escenario)
+  diametroMinPctAlto: 2.4,     // diámetro mínimo "razonable" antes del último recurso
+  pasoPctAlto: 0.35,           // reducción por intento (% del alto)
+  reintentosPorTamano: 5,      // layouts aleatorios por cada diámetro
+  candidatosPorBola: 160       // muestras aleatorias por bola (se elige la mejor)
+};
+
+/* Tiempo de gracia antes de volver al reposo.
+   El jingle no se corta al retirar el puntero o el dedo: se espera a que
+   termine y este margen evita reiniciar la escena de golpe. */
+const RETARDO_SALIDA_MS = 500;
+
+/* Rutas de los recursos (carpetas del proyecto). */
+const RUTAS = {
+  fondos: "Fondos",
+  bolas: "Estrella",
+  jingles: "Jingles",
+  fondoInicial: "Red",
+  // Estado de reposo: Fondos/Red.png con el video genérico
+  // (el archivo real se resuelve en ARCHIVO_JINGLE).
+  jingleInicial: "Red"
+};
+
+/* Decisión "Mantener 3.1": el gingle del árbol se reproduce al pasar el
+   puntero sobre una figura (ratón). Ponlo en false para exigir Play/Pause. */
+const AUTO_REPRODUCIR_AL_HOVER = true;
+
+/* ============================================================================
+   2) REFERENCIAS, ESTADO Y UTILIDADES
+   ============================================================================ */
+
+const app          = document.getElementById("app");
+const capaBolas    = document.getElementById("capaBolas");
+const fondoA       = document.getElementById("fondoA");
+const fondoB       = document.getElementById("fondoB");
+const staticJingleRed = document.getElementById("staticJingleRed");
+const tooltip      = document.getElementById("tooltip");
+const video        = document.getElementById("videoJingle");
+const audio        = document.getElementById("audioJingle");
+const pistaJingle  = document.getElementById("pistaJingle");
+const tarjeta      = document.getElementById("tarjeta");
+const tarjetaTexto = document.getElementById("tarjetaTexto");
+const tarjetaIcono = document.getElementById("tarjetaIcono");
+const tarjetaNombre = document.getElementById("tarjetaNombre");
+const tarjetaFrase  = document.getElementById("tarjetaFrase");
+const tarjetaDetalle = document.getElementById("tarjetaDetalle");
+
+/* Referencias del modo Deseo secreto. */
+const btnDeseo       = document.getElementById("btnDeseo");
+const deseoContador  = document.getElementById("deseoContador");
+const capaDeseos     = document.getElementById("capaDeseos");
+const burbujaDeseo   = document.getElementById("burbujaDeseo");
+const deseoOverlay   = document.getElementById("deseoOverlay");
+const deseoForm      = document.getElementById("deseoForm");
+const deseoExito     = document.getElementById("deseoExito");
+const deseoExitoTexto = document.getElementById("deseoExitoTexto");
+const deseoTexto     = document.getElementById("deseoTexto");
+const deseoNota      = document.getElementById("deseoNota");
+const deseoChips     = document.getElementById("deseoChips");
+const deseoGuardar   = document.getElementById("deseoGuardar");
+const deseoVer       = document.getElementById("deseoVer");
+const deseoBorrar    = document.getElementById("deseoBorrar");
+const deseoResumen   = document.getElementById("deseoResumen");
+const deseoCerrar    = document.getElementById("deseoCerrar");
+const deseoCancelar  = document.getElementById("deseoCancelar");
+const deseoCerrar2   = document.getElementById("deseoCerrar2");
+const estrellaFugaz  = document.getElementById("estrellaFugaz");
+
+/* Estado único de la escena. Controla fondo, jingle, bola y tarjeta. */
+let figuraActiva = null;
+
+/* Estado interno de puntero y reproducción. */
+let figuraBajoPuntero = null;
+let temporizadorSalida = null;
+let ultimoPunto = null;
+// Bola tocada en móvil. Se reproduce al levantar el dedo (pointerup),
+// que es el gesto corto que los navegadores móviles aceptan para audio.
+let bolaTocada = null;
+
+/* Estado del modo Deseo secreto. */
+const CLAVE_DESEOS = "arbolNavidadDeseos.v1";
+const MAX_DESEOS = 24;
+const SUGERENCIAS_DESEOS = [
+  "Salud para mi familia",
+  "Un año con más risas",
+  "Aprender algo nuevo",
+  "Paz para el mundo",
+  "Viajar y conocer",
+  "Reencontrarme con los míos"
+];
+let deseos = [];
+let temporizadorBurbuja = null;
+let focoAnteriorDeseo = null;
+let ultimoDeseoIndice = -1;
+let esperandoBorradoDeseos = false;
+let temporizadorBorradoDeseos = null;
+
+/* Estado del fondo (dos capas para el fundido). */
+const capasFondo = [fondoA, fondoB];
+let capaFondoActiva = 0;
+let nombreFondoActual = RUTAS.fondoInicial;
+let nombreFondoSolicitado = RUTAS.fondoInicial;
+const estadoFondos = new Map(); // nombre -> "cargando" | "ok" | "error"
+
+/* Estado del jingle. */
+let tokenJingle = 0;
+let reproduccionSolicitada = false;
+
+/* Layout de las bolas. */
+let disposicion = [];
+let diametroPctAncho = 0;
+let mapaBolas = new Map();
+let ultimoTamano = "";
+let temporizadorResize = null;
+
+/* --------------------------------------------------------------------------
+   Utilidades geométricas
+   -------------------------------------------------------------------------- */
+
+function limitar(valor, min, max) {
+  return Math.max(min, Math.min(max, valor));
+}
+
+function azar(min, max) {
+  return min + Math.random() * (max - min);
+}
+
+/* Devuelve la transformación "cover" de la imagen 9:16 dentro del escenario.
+   Así las zonas definidas sobre la imagen siguen al árbol en cualquier
+   proporción de pantalla (móvil, escritorio, orientación, etc.). */
+function obtenerGeometria() {
+  const W = app.clientWidth;
+  const H = app.clientHeight;
+  const escala = Math.max(W / 9, H / 16); // la imagen base mide 9 x 16 unidades
+  const anchoImagen = 9 * escala;
+  const altoImagen = 16 * escala;
+  const offsetX = (W - anchoImagen) / 2;
+  const offsetY = (H - altoImagen) / 2;
+  return { W, H, escala, anchoImagen, altoImagen, offsetX, offsetY };
+}
+
+/* Punto en % de la imagen -> píxeles del escenario. */
+function imagenAPantalla(punto, geo) {
+  return {
+    x: geo.offsetX + (punto.x / 100) * geo.anchoImagen,
+    y: geo.offsetY + (punto.y / 100) * geo.altoImagen
+  };
+}
+
+/* Distancia de un punto a un segmento. */
+function distanciaPuntoSegmento(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const largo2 = dx * dx + dy * dy;
+  if (largo2 === 0) return Math.hypot(px - ax, py - ay);
+  let t = ((px - ax) * dx + (py - ay) * dy) / largo2;
+  t = limitar(t, 0, 1);
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+/* Distancia de un punto al rectángulo (0 si está dentro). */
+function distanciaPuntoRect(px, py, rect) {
+  const cx = limitar(px, rect.x, rect.x + rect.ancho);
+  const cy = limitar(py, rect.y, rect.y + rect.alto);
+  return Math.hypot(px - cx, py - cy);
+}
+
+/* Punto dentro de un polígono (ray casting). */
+function puntoEnPoligono(px, py, poligono) {
+  let dentro = false;
+  for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
+    const xi = poligono[i].x, yi = poligono[i].y;
+    const xj = poligono[j].x, yj = poligono[j].y;
+    const corta = ((yi > py) !== (yj > py)) &&
+                  (px < ((xj - xi) * (py - yi)) / (yj - yi) + xi);
+    if (corta) dentro = !dentro;
+  }
+  return dentro;
+}
+
+/* Comprueba que un círculo (centro + radio) cabe en la zona del árbol,
+   no toca la estrella y no invade el reproductor. */
+function circuloValido(x, y, r, geo, poligono, estrella, reproductor) {
+  const margenEscenario = COLOCACION.margenBordeEscenario * geo.W;
+
+  // Debe estar completamente visible dentro del escenario.
+  if (x - r < margenEscenario || x + r > geo.W - margenEscenario ||
+      y - r < margenEscenario || y + r > geo.H - margenEscenario) {
+    return false;
+  }
+
+  // Debe estar dentro del polígono del árbol, con margen respecto a sus bordes.
+  if (!puntoEnPoligono(x, y, poligono)) return false;
+  const margenZona = (COLOCACION.margenBordeZona * geo.W) + r;
+  for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
+    const a = poligono[j];
+    const b = poligono[i];
+    if (distanciaPuntoSegmento(x, y, a.x, a.y, b.x, b.y) < margenZona) return false;
+  }
+
+  // No tapar la estrella.
+  if (Math.hypot(x - estrella.x, y - estrella.y) < estrella.radio + r + geo.W * 0.006) {
+    return false;
+  }
+
+  // No invadir el reproductor del jingle.
+  if (distanciaPuntoRect(x, y, reproductor) < r + geo.W * 0.008) {
+    return false;
+  }
+
+  return true;
+}
+
+/* --------------------------------------------------------------------------
+   COLOCACIÓN DE FIGURAS
+   Muestreo aleatorio con verificación de distancias. Para cada bola se
+   prueban varios candidatos y se elige el que queda más lejos de las demás
+   (así el reparto es más uniforme y caben bolas más grandes). Si un tamaño
+   falla, se reduce el diámetro y se reintenta.
+   -------------------------------------------------------------------------- */
+
+function intentarColocacion(diametro, geo, poligono, estrella, reproductor) {
+  const r = diametro / 2;
+  const separacion = diametro * (1 + COLOCACION.margenEntreBolas);
+  const posiciones = [];
+
+  // Caja contenedora del polígono, recortada al escenario.
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of poligono) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  minX = Math.max(minX, 0);
+  minY = Math.max(minY, 0);
+  maxX = Math.min(maxX, geo.W);
+  maxY = Math.min(maxY, geo.H);
+  if (maxX <= minX || maxY <= minY) return null;
+
+  for (let i = 0; i < FIGURAS.length; i++) {
+    let mejor = null;
+    let mejorDistancia = -1;
+
+    for (let k = 0; k < COLOCACION.candidatosPorBola; k++) {
+      const x = azar(minX, maxX);
+      const y = azar(minY, maxY);
+
+      if (!circuloValido(x, y, r, geo, poligono, estrella, reproductor)) continue;
+
+      // Distancia a la bola más cercana ya colocada.
+      let distanciaMinima = Infinity;
+      for (const p of posiciones) {
+        const dist = Math.hypot(x - p.x, y - p.y);
+        if (dist < distanciaMinima) distanciaMinima = dist;
+      }
+
+      if (distanciaMinima >= separacion && distanciaMinima > mejorDistancia) {
+        mejor = { x, y };
+        mejorDistancia = distanciaMinima;
+      }
+    }
+
+    if (!mejor) return null;
+    posiciones.push(mejor);
+  }
+
+  return posiciones;
+}
+
+function calcularDisposicion(geo) {
+  if (!FIGURAS.length) return null;
+
+  const poligono = ZONA_ARBOL.map((p) => imagenAPantalla(p, geo));
+  const puntoEstrella = imagenAPantalla(ESTRELLA, geo);
+  const estrella = {
+    x: puntoEstrella.x,
+    y: puntoEstrella.y,
+    radio: (ESTRELLA.radio / 100) * geo.anchoImagen
+  };
+  const reproductor = {
+    x: (ZONA_REPRODUCTOR.x / 100) * geo.W,
+    y: (ZONA_REPRODUCTOR.y / 100) * geo.H,
+    ancho: (ZONA_REPRODUCTOR.ancho / 100) * geo.W,
+    alto: (ZONA_REPRODUCTOR.alto / 100) * geo.H
+  };
+
+  const dMax = (COLOCACION.diametroMaxPctAlto / 100) * geo.H;
+  const dMin = (COLOCACION.diametroMinPctAlto / 100) * geo.H;
+  const paso = (COLOCACION.pasoPctAlto / 100) * geo.H;
+
+  // De mayor a menor: el primer tamaño que permite colocar todas las bolas gana.
+  for (let d = dMax; d >= dMin; d -= paso) {
+    for (let intento = 0; intento < COLOCACION.reintentosPorTamano; intento++) {
+      const posiciones = intentarColocacion(d, geo, poligono, estrella, reproductor);
+      if (posiciones) return { diametro: d, posiciones };
+    }
+  }
+
+  // Último recurso: seguir reduciendo hasta que entren todas.
+  let d = dMin;
+  while (d > geo.H * 0.006) {
+    for (let intento = 0; intento < 8; intento++) {
+      const posiciones = intentarColocacion(d, geo, poligono, estrella, reproductor);
+      if (posiciones) return { diametro: d, posiciones };
+    }
+    d *= 0.9;
+  }
+
+  return null;
+}
+
+function renderizarBolas() {
+  capaBolas.innerHTML = "";
+  mapaBolas = new Map();
+  const geo = obtenerGeometria();
+
+  disposicion.forEach((bola) => {
+    const el = document.createElement("div");
+    el.className = "bola";
+    el.dataset.nombre = bola.nombre;
+    el.style.left = (bola.cx * 100) + "%";
+    el.style.top = (bola.cy * 100) + "%";
+    el.style.width = diametroPctAncho + "%";
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-label", (MAPA_FIGURAS[bola.nombre] && MAPA_FIGURAS[bola.nombre].nombre) || bola.nombre);
+    el.title = (MAPA_FIGURAS[bola.nombre] && MAPA_FIGURAS[bola.nombre].nombre) || bola.nombre;
+
+    const img = document.createElement("img");
+    img.src = RUTAS.bolas + "/" + encodeURIComponent(bola.nombre) + ".png";
+    img.alt = "";
+    img.draggable = false;
+    img.addEventListener("error", () => {
+      el.classList.add("sin-imagen");
+      img.remove();
+    });
+
+    el.appendChild(img);
+    capaBolas.appendChild(el);
+    mapaBolas.set(bola.nombre, el);
+  });
+
+  // Mantener el resaltado si había una bola activa.
+  if (figuraActiva) marcarBolaActiva(figuraActiva);
+
+  // Reubicar el reproductor y la tarjeta según la configuración.
+  aplicarVariablesDeZona(geo);
+}
+
+function aplicarVariablesDeZona(geo) {
+  app.style.setProperty("--u", (geo.W / 100) + "px");
+
+  // Posición del jingle estático
+  app.style.setProperty("--rg-top", "10px");
+
+  // Posición y tamaño del video jingle
+  app.style.setProperty("--vid-x", ZONA_VIDEO.x + "%");
+  app.style.setProperty("--vid-y", ZONA_VIDEO.y + "%");
+  app.style.setProperty("--vid-h", ZONA_VIDEO.alto + "%");
+
+  // Posición y tamaño del reproductor (solo controles)
+  app.style.setProperty("--rp-x", ZONA_REPRODUCTOR.x + "%");
+  app.style.setProperty("--rp-y", ZONA_REPRODUCTOR.y + "%");
+  app.style.setProperty("--rp-w", ZONA_REPRODUCTOR.ancho + "%");
+  app.style.setProperty("--rp-h", ZONA_REPRODUCTOR.alto + "%");
+
+  // Posición y tamaño de la tarjeta
+  app.style.setProperty("--tar-x", ZONA_TARJETA.x + "%");
+  app.style.setProperty("--tar-y", ZONA_TARJETA.inferior + "%");
+  app.style.setProperty("--tar-w", ZONA_TARJETA.ancho + "%");
+  app.style.setProperty("--tar-h", ZONA_TARJETA.altoMax + "%");
+}
+
+function generarYRenderizar() {
+  const geo = obtenerGeometria();
+  if (geo.W < 10 || geo.H < 10) return;
+
+  const resultado = calcularDisposicion(geo);
+  if (!resultado) {
+    capaBolas.innerHTML = "";
+    disposicion = [];
+    return;
+  }
+
+  disposicion = resultado.posiciones.map((p, i) => ({
+    nombre: FIGURAS[i],
+    cx: p.x / geo.W,
+    cy: p.y / geo.H
+  }));
+
+  // Si solo hay una figura (por ejemplo "Luz"), colócala fija en el
+  // centro del borde superior para que el hover sobre su imagen active el jingle.
+  if (FIGURAS.length === 1 && FIGURAS[0] === "Luz") {
+    const radio = resultado.diametro / 2;
+    disposicion = [{
+      nombre: "Luz",
+      cx: 0.5,
+      cy: radio / geo.H
+    }];
+  }
+  diametroPctAncho = (resultado.diametro / geo.W) * 100;
+
+  // Si solo hay una figura ("Luz"), agrandarla para que se lea mejor.
+  if (FIGURAS.length === 1 && FIGURAS[0] === "Luz") {
+    diametroPctAncho = Math.min(diametroPctAncho * 1.65, 16);
+  }
+
+  renderizarBolas();
+}
+
+/* Recalcula el layout al cambiar el tamaño o la orientación. */
+function recalcularDisposicion() {
+  const W = app.clientWidth;
+  const H = app.clientHeight;
+  if (!W || !H) return;
+
+  const clave = W + "x" + H;
+  if (clave === ultimoTamano) return;
+  ultimoTamano = clave;
+
+  generarYRenderizar();
+
+  // Si el puntero sigue sobre el escenario, reevaluar qué hay debajo.
+  if (ultimoPunto) {
+    const nombre = bolaEnPunto(ultimoPunto.x, ultimoPunto.y);
+    if (nombre) {
+      figuraBajoPuntero = nombre;
+      activarBola(nombre);
+    }
+  }
+}
+
+function programarRecalculo() {
+  clearTimeout(temporizadorResize);
+  temporizadorResize = setTimeout(recalcularDisposicion, 240);
+}
+
+/* ============================================================================
+   3) FONDOS CON FUNDIDO
+   ============================================================================ */
+
+function precargarFondos() {
+  // Se precargan los fondos reales: Red y los que use cada figura (Vil).
+  const nombres = Array.from(new Set([RUTAS.fondoInicial, ...FIGURAS.map((f) => fondoDe(f))]));
+
+  nombres.forEach((nombre) => {
+    estadoFondos.set(nombre, "cargando");
+    const img = new Image();
+
+    img.onload = () => {
+      estadoFondos.set(nombre, "ok");
+    };
+
+    img.onerror = () => {
+      estadoFondos.set(nombre, "error");
+      // Si el fondo fallido es el que se está mostrando, volver a Red.
+      if (nombreFondoSolicitado === nombre) {
+        aplicarFondo(RUTAS.fondoInicial);
+      }
+    };
+
+    img.src = RUTAS.fondos + "/" + encodeURIComponent(nombre) + ".png";
+  });
+}
+
+function aplicarFondo(nombre) {
+  // `nombre` es la figura (Luz); el archivo real se resuelve con fondoDe().
+  const clave = fondoDe(nombre);
+  const estado = estadoFondos.get(clave);
+   // Mientras la imagen está cargando se solicita igualmente el fondo de la figura;
+  // si realmente falta, precargarFondos() lo sustituirá por Red al disparar
+  // el evento error. No se debe volver a Red solo por estar "cargando".
+  const destino = estado === "error" ? RUTAS.fondoInicial : clave;
+
+  if (nombreFondoSolicitado === clave && nombreFondoActual === destino) return;
+  nombreFondoSolicitado = clave;
+  if (nombreFondoActual === destino) return;
+
+  const oculta = capasFondo[1 - capaFondoActiva];
+  oculta.style.backgroundImage =
+    'url("' + RUTAS.fondos + "/" + encodeURIComponent(destino) + '.png")';
+  oculta.classList.add("visible");
+  capasFondo[capaFondoActiva].classList.remove("visible");
+  capaFondoActiva = 1 - capaFondoActiva;
+  nombreFondoActual = destino;
+}
+
+function iniciarFondo() {
+  fondoA.style.backgroundImage =
+    'url("' + RUTAS.fondos + "/" + encodeURIComponent(RUTAS.fondoInicial) + '.png")';
+  fondoA.classList.add("visible");
+  nombreFondoActual = RUTAS.fondoInicial;
+  nombreFondoSolicitado = RUTAS.fondoInicial;
+}
+
+/* ============================================================================
+   4) JINGLE Y REPRODUCTOR
+   El video se muestra aparte. El reproductor solo tiene los controles.
+   ============================================================================ */
+
+function actualizarEtiquetaJingle(nombre) {
+   const info = MAPA_FIGURAS[nombre];
+}
+
+function pausarJingle() {
+  reproduccionSolicitada = false;
+  try { video.pause(); } catch (e) { /* sin audio todavía */ }
+  try { audio.pause(); } catch (e) { /* sin audio todavía */ }
+}
+
+function detenerJingle() {
+  pausarJingle();
+  try { video.currentTime = 0; } catch (e) { /* metadatos aún no listos */ }
+  try { audio.currentTime = 0; } catch (e) { /* metadatos aún no listos */ }
+}
+
+/* El jingle no se interrumpe cuando el puntero o el dedo se retiran:
+   solo se vuelve al reposo cuando termina (o si nunca llegó a sonar). */
+function jingleEnCurso() {
+  if (!audio.getAttribute("src")) return false;
+  if (!audio.paused && !audio.ended) return true;
+  return !audio.ended && audio.currentTime > 0;
+}
+
+/* Al terminar el jingle, vuelve al reposo salvo que el puntero siga sobre la
+   figura (en ese caso se puede volver a escuchar al pasar de nuevo). */
+function manejarFinJingle() {
+  if (!figuraActiva) return;
+  if (deseoOverlay.classList.contains("visible")) return;
+  if (figuraBajoPuntero) return;
+  programarSalida();
+}
+
+/* Pista "activa el mensaje": se muestra al abrir la tarjeta y desaparece en
+   cuanto la persona toca la pantalla o pasa el cursor por la estrella. */
+let pistaJingleOculta = false;
+
+function iniciarPistaJingle() {
+  if (!pistaJingle) return;
+
+  // Pequeña espera para que la escena termine de aparecer.
+  setTimeout(() => {
+    if (pistaJingleOculta) return;
+    pistaJingle.classList.add("visible");
+    pistaJingle.setAttribute("aria-hidden", "false");
+  }, 700);
+}
+
+function ocultarPistaJingle() {
+  if (pistaJingleOculta) return;
+  pistaJingleOculta = true;
+  if (!pistaJingle) return;
+
+  pistaJingle.classList.remove("visible");
+  pistaJingle.setAttribute("aria-hidden", "true");
+}
+
+function cargarJingle(nombre) {
+  const token = ++tokenJingle;
+  reproduccionSolicitada = false;
+
+  // `nombre` es la figura (Luz) o el reposo (Red); el archivo real se
+  // resuelve con jingleDe() y, si aplica, con ARCHIVO_JINGLE.
+  const recurso = jingleDe(nombre);
+  const def = ARCHIVO_JINGLE[recurso] || {};
+  const archivo = def.video || recurso;
+  const poster = def.poster || recurso;
+
+  video.dataset.nombre = nombre;
+  video.dataset.token = String(token);
+
+  pausarJingle();
+  try { video.currentTime = 0; } catch (e) { /* ignorar */ }
+
+  // Póster del pergamino: se ve mientras carga el video (y si el mp4 falta).
+  video.poster = RUTAS.jingles + "/" + encodeURIComponent(poster) + ".png";
+  video.src = RUTAS.jingles + "/" + encodeURIComponent(archivo) + ".mp4";
+  audio.src = RUTAS.jingles + "/" + encodeURIComponent(archivo) + ".mp4";
+  video.load();
+  audio.load();
+}
+
+function reproducirJingle() {
+  if (!audio.getAttribute("src")) return;
+
+  // Conservamos la intención del clic/toque aunque el archivo aún no tenga
+  // datos. Así canplay podrá completar la reproducción sin exigir mantener
+  // el dedo presionado.
+  reproduccionSolicitada = true;
+
+  if (audio.ended) {
+    try { audio.currentTime = 0; } catch (e) { /* ignorar */ }
+  }
+
+  // El audio es el elemento que produce el sonido; el video solo acompaña
+  // visualmente y permanece silenciado para no duplicar la pista.
+  const promesa = audio.play();
+  try { video.play(); } catch (e) { /* el video es solo visual */ }
+  if (promesa && typeof promesa.catch === "function") {
+    promesa.catch(() => {
+      // Si todavía está cargando, el evento canplay hará un segundo intento.
+      // Si el navegador bloquea el audio, no insistimos fuera del gesto.
+    });
+  }
+}
+
+function reproducirCuandoEsteListo() {
+  if (!reproduccionSolicitada || !audio.paused || !audio.getAttribute("src")) return;
+  const promesa = audio.play();
+  try { video.play(); } catch (e) { /* el video es solo visual */ }
+  if (promesa && typeof promesa.catch === "function") {
+    promesa.catch(() => { /* el navegador decidirá según la política de audio */ });
+  }
+}
+
+function manejarErrorJingle() {
+  const nombre = video.dataset.nombre;
+  if (!nombre) return;
+  if (video.dataset.token !== String(tokenJingle)) return;
+
+  // Si falta el jingle de reposo (Jingles/Red.mp4) se deja el póster
+  // Jingles/Red.png; el fondo Red.png permanece intacto.
+  if (nombre === RUTAS.jingleInicial) return;
+
+  // Archivo inexistente o ilegible: volver al jingle inicial sin mostrar error.
+  cargarJingle(RUTAS.jingleInicial);
+}
+
+/* ============================================================================
+   5) TARJETA GLASSMORPHISM
+    Es independiente visualmente, pero depende exclusivamente de figuraActiva.
+   No tiene eventos propios ni intercepta el puntero (pointer-events: none).
+   ============================================================================ */
+
+function actualizarTarjeta(nombre) {
+  const info = MAPA_FIGURAS[nombre] || { nombre: nombre };
+
+  tarjetaNombre.textContent = info.nombre || nombre;
+
+  const frase = info.frase || "";
+  tarjetaFrase.textContent = frase;
+  tarjetaFrase.hidden = !frase;
+
+  const detalle = info.detalle || "";
+  tarjetaDetalle.textContent = detalle ? "✦ " + detalle : "";
+  tarjetaDetalle.hidden = !detalle;
+
+  tarjetaIcono.style.visibility = "visible";
+  tarjetaIcono.src = RUTAS.bolas + "/" + encodeURIComponent(nombre) + ".png";
+  tarjetaIcono.alt = info.nombre || nombre;
+}
+
+function mostrarTarjeta(nombre) {
+  actualizarTarjeta(nombre);
+  tarjeta.classList.add("visible");
+  tarjeta.setAttribute("aria-hidden", "false");
+
+  // Pequeña transición de contenido sin reconstruir la tarjeta.
+  tarjetaTexto.classList.remove("entra");
+  void tarjetaTexto.offsetWidth;
+  tarjetaTexto.classList.add("entra");
+}
+
+function ocultarTarjeta() {
+  tarjeta.classList.remove("visible");
+  tarjeta.setAttribute("aria-hidden", "true");
+}
+
+/* ============================================================================
+   6) EVENTOS (ratón + táctil mediante Pointer Events)
+   ============================================================================ */
+
+function marcarBolaActiva(nombre) {
+  mapaBolas.forEach((el, clave) => {
+    el.classList.toggle("activa", clave === nombre);
+  });
+}
+
+function cancelarSalida() {
+  clearTimeout(temporizadorSalida);
+  temporizadorSalida = null;
+}
+
+function programarSalida() {
+  cancelarSalida();
+  temporizadorSalida = setTimeout(() => {
+    temporizadorSalida = null;
+    if (!figuraBajoPuntero) desactivarEscenario();
+  }, RETARDO_SALIDA_MS);
+}
+
+/* Activa una esfera y sincroniza los cuatro elementos de la escena. */
+function activarBola(nombre) {
+  if (!nombre) return;
+
+  // La pista ya cumplió su función: el mensaje se está activando.
+  ocultarPistaJingle();
+
+  if (figuraActiva === nombre) {
+    marcarBolaActiva(nombre);
+    return;
+  }
+
+  figuraActiva = nombre;
+  detenerJingle();
+  aplicarFondo(nombre);
+  cargarJingle(nombre);
+  marcarBolaActiva(nombre);
+  mostrarTarjeta(nombre);
+
+   // El jingle Red fijo desaparece y el video de la figura aparece en la parte superior.
+  if (staticJingleRed) staticJingleRed.classList.add("fade-out");
+  video.classList.add("visible");
+
+  // Las 5 vengalas se encienden solo con la figura "Luz".
+  if (nombre === "Luz") iniciarVengalas();
+  else detenerVengalas();
+
+  posicionarTooltip(nombre);
+}
+
+/* Restaura el escenario inicial cuando el jingle termina o el usuario lo
+   pide explícitamente (por ejemplo, con un toque en una zona vacía). */
+function desactivarEscenario() {
+  if (figuraActiva === null) return;
+
+  figuraActiva = null;
+  detenerJingle();
+  detenerVengalas();
+  aplicarFondo(RUTAS.fondoInicial);
+  cargarJingle(RUTAS.jingleInicial);
+  marcarBolaActiva(null);
+  ocultarTarjeta();
+
+   if (staticJingleRed) staticJingleRed.classList.remove("fade-out");
+  // El video se queda visible mostrando el jingle de reposo (Red.mp4).
+  video.classList.add("visible");
+  tooltip.classList.remove("visible");
+  figuraBajoPuntero = null;
+}
+
+/* Coloca el tooltip junto a la esfera activa, alternando arriba/abajo para
+   que no se salga del contenedor vertical. */
+function posicionarTooltip(nombre) {
+  const bola = mapaBolas.get(nombre);
+  if (!bola) return;
+
+  const r = bola.getBoundingClientRect();
+  const ar = app.getBoundingClientRect();
+  const ancho = tooltip.offsetWidth || 190;
+  const alto = tooltip.offsetHeight || 30;
+  const margen = 6;
+  let x = r.left - ar.left + r.width / 2;
+  let y = r.top - ar.top - margen;
+
+  x = limitar(x, ancho / 2 + margen, ar.width - ancho / 2 - margen);
+  if (y - alto < margen) y = r.bottom - ar.top + alto + margen;
+
+  tooltip.style.left = x + "px";
+  tooltip.style.top = y + "px";
+  tooltip.style.transform = "translate(-50%, -100%)";
+}
+
+/* Devuelve el nombre de la bola cuyo círculo visible contiene el punto.
+   Los cuadros de las bolas pueden solaparse en las esquinas transparentes;
+   esta comprobación circular evita selecciones incorrectas. */
+function bolaEnPunto(x, y) {
+  let encontrada = null;
+  let mejorDistancia = Infinity;
+
+  mapaBolas.forEach((el, nombre) => {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const radio = el.offsetWidth / 2;
+    const distancia = Math.hypot(x - cx, y - cy);
+
+    if (distancia <= radio && distancia < mejorDistancia) {
+      encontrada = nombre;
+      mejorDistancia = distancia;
+    }
+  });
+
+  return encontrada;
+}
+
+/* Detecta qué hay debajo del puntero. En táctil es imprescindible porque
+   no existe hover: elementFromPoint devuelve el elemento bajo el dedo. */
+function manejarPuntero(evento) {
+  // Solo el ratón tiene hover real. En táctil, pointermove puede dispararse
+  // al arrastrar mínimamente el dedo y no debe desactivar lo que se acaba de
+  // activar con el toque; la selección táctil se resuelve en pointerdown/up.
+  if (evento.pointerType !== "mouse") return;
+
+  // Con el modo deseo abierto, la escena queda en pausa y no se reevalúa.
+  if (deseoOverlay.classList.contains("visible")) return;
+
+  ultimoPunto = { x: evento.clientX, y: evento.clientY };
+
+  const el = document.elementFromPoint(evento.clientX, evento.clientY);
+  if (!el) return;
+
+  // El botón de deseo y las estrellas de deseos son zonas neutrales.
+  if (el.closest && el.closest("#btnDeseo, .estrella-deseo, #burbujaDeseo")) {
+    cancelarSalida();
+    return;
+  }
+
+  const enBola = !!bolaEnPunto(evento.clientX, evento.clientY);
+  if (enBola) {
+    const nombre = bolaEnPunto(evento.clientX, evento.clientY);
+    figuraBajoPuntero = nombre;
+    cancelarSalida();
+    activarBola(nombre);
+    // Solo el mouse usa el hover para iniciar el jingle. En táctil esperamos
+    // a pointerup, que corresponde al toque breve del usuario.
+    if (AUTO_REPRODUCIR_AL_HOVER && evento.pointerType === "mouse" && video.paused) {
+      reproducirJingle();
+    }
+    posicionarTooltip(nombre);
+    tooltip.classList.add("visible");
+    return;
+  }
+
+  // Zona que no es ni bola ni reproductor/video: el jingle sigue sonando
+  // aunque el puntero se retire. Solo se vuelve al reposo cuando termina.
+  figuraBajoPuntero = null;
+  if (figuraActiva && !jingleEnCurso()) {
+    programarSalida();
+  }
+  tooltip.classList.remove("visible");
+}
+
+function alPresionar(evento) {
+  // Cualquier toque o clic en la tarjeta retira la pista de activación.
+  ocultarPistaJingle();
+
+  // El modo deseo y sus controles no forman parte de la escena del árbol.
+  if (deseoOverlay.classList.contains("visible")) return;
+  if (evento.target && evento.target.closest &&
+      evento.target.closest("#btnDeseo, .estrella-deseo, #burbujaDeseo")) {
+    return;
+  }
+
+  // Ratón: se conserva exactamente el comportamiento de hover/clic actual.
+  if (evento.pointerType === "mouse") {
+    manejarPuntero(evento);
+    return;
+  }
+
+  // Táctil: el toque en la bola activa de inmediato el pergamino. El audio se
+  // solicita al soltar (pointerup) para que baste un toque breve.
+  const nombre = bolaEnPunto(evento.clientX, evento.clientY);
+  if (nombre) {
+    bolaTocada = nombre;
+    figuraBajoPuntero = nombre;
+    cancelarSalida();
+    activarBola(nombre);
+    posicionarTooltip(nombre);
+    tooltip.classList.add("visible");
+    return;
+  }
+
+  // Toque en zona vacía: restablece la escena.
+  bolaTocada = null;
+  figuraBajoPuntero = null;
+  cancelarSalida();
+  desactivarEscenario();
+}
+
+function alSoltar(evento) {
+  // En escritorio el gesto ya se resolvió en pointerdown.
+  if (evento.pointerType === "mouse") return;
+
+  // El botón de deseo y las estrellas no forman parte de la escena.
+  if (deseoOverlay.classList.contains("visible")) {
+    bolaTocada = null;
+    figuraBajoPuntero = null;
+    return;
+  }
+  if (evento.target && evento.target.closest &&
+      evento.target.closest("#btnDeseo, .estrella-deseo, #burbujaDeseo")) {
+    bolaTocada = null;
+    figuraBajoPuntero = null;
+    return;
+  }
+
+  const nombreInicial = bolaTocada;
+  bolaTocada = null;
+  // Ya no hay dedo sobre la figura; el jingle no se interrumpe por eso.
+  figuraBajoPuntero = null;
+  tooltip.classList.remove("visible");
+  if (!nombreInicial) return;
+
+  // Solo cuenta como toque si el dedo se soltó sobre la misma bola.
+  const nombreFinal = bolaEnPunto(evento.clientX, evento.clientY);
+  if (nombreFinal !== nombreInicial) {
+    // El dedo se soltó fuera y el jingle no llegó a sonar: volver al reposo.
+    if (figuraActiva && !jingleEnCurso()) programarSalida();
+    return;
+  }
+
+  // Reproducir siempre aquí: el video puede estar activo aunque el audio
+  // haya sido bloqueado mientras cargaba. Este play() ocurre dentro del toque.
+  reproducirJingle();
+}
+
+// Respaldo para navegadores móviles que convierten el toque en click pero
+// no entregan pointerup de forma fiable. El click sigue siendo un gesto del
+// usuario y permite solicitar el audio directamente.
+function alHacerClic(evento) {
+  if (evento.detail === 0) return;
+  if (deseoOverlay.classList.contains("visible")) return;
+  if (evento.target && evento.target.closest &&
+      evento.target.closest("#btnDeseo, .estrella-deseo, #burbujaDeseo")) {
+    return;
+  }
+
+  const nombre = bolaEnPunto(evento.clientX, evento.clientY);
+  if (!nombre) return;
+
+  // Si el toque ya activó esta bola y el audio está sonando, no repetir.
+  if (nombre === figuraActiva && !audio.paused) return;
+
+  bolaTocada = null;
+  activarBola(nombre);
+  reproducirJingle();
+}
+
+function cancelarToque() {
+  bolaTocada = null;
+  figuraBajoPuntero = null;
+  if (figuraActiva && !jingleEnCurso()) programarSalida();
+}
+
+function alSalirEscenario(evento) {
+  // En táctil, pointerleave se dispara al terminar el contacto (al levantar el
+  // dedo). No debe detener el jingle ni el pergamino recién activados.
+  // Solo el ratón usa la salida del escenario para detener la escena.
+  if (evento && evento.pointerType && evento.pointerType !== "mouse") return;
+
+  // Mientras se escribe un deseo, la escena no debe apagarse por detrás.
+  if (deseoOverlay.classList.contains("visible")) return;
+
+  figuraBajoPuntero = null;
+  // Salir del escenario no corta el jingle; solo se reprograma el reposo si
+  // ya terminó (o si nunca empezó a sonar).
+  if (figuraActiva && !jingleEnCurso()) {
+    programarSalida();
+  }
+  tooltip.classList.remove('visible'); // Ocultar tooltip al salir del escenario
+}
+
+/* ============================================================================
+    7) MODO DESEO SECRETO
+    Cada deseo se guarda en el navegador y se dibuja como una estrella dentro
+    del pesebre. Al tocar una estrella se muestra su deseo en una burbuja.
+   ============================================================================ */
+
+const SVG_ESTRELLA_DESEO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.6 6.1 6.6.6-5 4.3 1.5 6.5L12 16.7l-5.7 3.4 1.5-6.5-5-4.3 6.6-.6z" fill="currentColor" stroke="#5a3a00" stroke-width="1.15" stroke-linejoin="round"/></svg>';
+
+function cargarDeseos() {
+  try {
+    const bruto = localStorage.getItem(CLAVE_DESEOS);
+    if (!bruto) return [];
+    const lista = JSON.parse(bruto);
+    if (!Array.isArray(lista)) return [];
+
+    // "Limpia las guardadas": ignorar posiciones x/y previas y forzar
+    // que renderizarDeseos() las recalculen con el nuevo layout.
+    try { localStorage.removeItem(CLAVE_DESEOS); } catch (e) { /* ignora */ }
+
+    return lista
+      .filter((d) => d && typeof d.texto === "string" && d.texto.trim())
+      .slice(-MAX_DESEOS)
+      .map((d) => ({
+        texto: String(d.texto).replace(/\s+/g, " ").trim().slice(0, 120),
+        fecha: Number(d.fecha) || Date.now(),
+        x: null,
+        y: null
+      }));
+  } catch (e) {
+    return [];
+  }
+}
+
+function guardarDeseos() {
+  try {
+    localStorage.setItem(CLAVE_DESEOS, JSON.stringify(deseos));
+  } catch (e) {
+    /* Sin almacenamiento: el deseo vive solo durante esta visita. */
+  }
+}
+
+/* Generador pseudoaleatorio con semilla: mismas posiciones en cada carga. */
+function semillaAleatoria(semilla) {
+  let a = semilla >>> 0;
+  return function () {
+    a += 0x6D2B79F5;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* Busca un hueco en el área central del 25% superior del escenario,
+   lejos de las figuras, el video y las demás estrellas de deseos. */
+function posicionParaDeseo(semilla) {
+  const geo = obtenerGeometria();
+  const rnd = semillaAleatoria(semilla);
+  const tamEstrella = Math.max(16, geo.W * 0.038);
+
+  const ocupados = disposicion.map((b) => ({
+    x: b.cx * geo.W,
+    y: b.cy * geo.H,
+    radio: ((diametroPctAncho / 100) * geo.W) / 2 + tamEstrella
+  }));
+
+  deseos.forEach((d) => {
+    if (typeof d.x === "number" && typeof d.y === "number") {
+      ocupados.push({
+        x: (d.x / 100) * geo.W,
+        y: (d.y / 100) * geo.H,
+        radio: tamEstrella * 1.8
+      });
+    }
+  });
+
+  let mejor = null;
+  let mejorHueco = -Infinity;
+
+  // Franja central del 25% superior: ni pegado a los bordes ni sobre la
+  // figura "Luz" (que queda en el centro del borde superior).
+  const xMin = geo.W * 0.22;
+  const xMax = geo.W * 0.78;
+  const yMin = Math.max(tamEstrella * 1.15, geo.H * 0.07);
+  const yMax = Math.max(yMin + tamEstrella, geo.H * 0.25 - tamEstrella * 0.8);
+
+  // Zona del video/jingle (esquina superior izquierda).
+  const vidX0 = (ZONA_VIDEO.x / 100) * geo.W;
+  const vidX1 = ((ZONA_VIDEO.x + ZONA_VIDEO.ancho) / 100) * geo.W;
+  const vidYMax = ((ZONA_VIDEO.y + ZONA_VIDEO.alto) / 100) * geo.H;
+
+  // Rectángulos de interfaz que no deben quedar tapados (botón de deseo).
+  const rects = [];
+  if (btnDeseo) {
+    const ar = app.getBoundingClientRect();
+    const br = btnDeseo.getBoundingClientRect();
+    const pad = tamEstrella * 0.5;
+    rects.push({
+      x0: br.left - ar.left - pad,
+      y0: br.top - ar.top - pad,
+      x1: br.right - ar.left + pad,
+      y1: br.bottom - ar.top + pad
+    });
+  }
+
+  for (let intento = 0; intento < 320; intento++) {
+    const x = limitar(xMin + rnd() * (xMax - xMin), xMin, xMax);
+    const y = limitar(yMin + rnd() * (yMax - yMin), yMin, yMax);
+
+    // Evitar el video del jingle.
+    if (x > vidX0 && x < vidX1 && y < vidYMax) continue;
+
+    // Evitar los controles de la interfaz.
+    let choca = false;
+    for (const r of rects) {
+      if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) { choca = true; break; }
+    }
+    if (choca) continue;
+
+    let hueco = Infinity;
+    for (const o of ocupados) {
+      hueco = Math.min(hueco, Math.hypot(x - o.x, y - o.y) - o.radio);
+    }
+
+    if (hueco > mejorHueco) {
+      mejorHueco = hueco;
+      mejor = { x, y };
+    }
+    if (hueco > tamEstrella * 1.5) break;
+  }
+
+  if (!mejor) {
+    // Último recurso: centro de la franja superior.
+    mejor = { x: (xMin + xMax) / 2, y: (yMin + yMax) / 2 };
+  }
+
+  return { x: (mejor.x / geo.W) * 100, y: (mejor.y / geo.H) * 100 };
+}
+
+function actualizarResumenDeseos() {
+  const total = deseos.length;
+
+  deseoContador.hidden = total === 0;
+  deseoContador.textContent = total > 99 ? "99+" : String(total);
+  deseoResumen.textContent = total === 1
+    ? "1 estrella en el pesebre"
+    : total + " estrellas en el pesebre";
+  deseoBorrar.hidden = total === 0;
+  btnDeseo.title = total
+    ? "Pide un deseo (" + total + " en el pesebre)"
+    : "Pide un deseo";
+  btnDeseo.setAttribute("aria-label", total
+    ? "Pide un deseo. " + total + (total === 1 ? " estrella en el pesebre" : " estrellas en el pesebre")
+    : "Pide un deseo");
+}
+
+function renderizarDeseos() {
+  capaDeseos.innerHTML = "";
+  let posicionesNuevas = false;
+
+  deseos.forEach((deseo, indice) => {
+    if (typeof deseo.x !== "number" || typeof deseo.y !== "number") {
+      const semilla = (0x9e3779b9 ^ ((indice + 1) * 2654435761)) >>> 0;
+      const pos = posicionParaDeseo(semilla);
+      deseo.x = pos.x;
+      deseo.y = pos.y;
+      posicionesNuevas = true;
+    }
+
+    const estrella = document.createElement("button");
+    estrella.type = "button";
+    estrella.className = "estrella-deseo";
+    estrella.dataset.indice = String(indice);
+    estrella.style.left = deseo.x + "%";
+    estrella.style.top = deseo.y + "%";
+    estrella.style.setProperty("--retardo", ((indice * 0.47) % 3.6).toFixed(2) + "s");
+    estrella.setAttribute("aria-label", "Deseo: " + deseo.texto);
+    estrella.title = deseo.texto;
+    estrella.innerHTML = SVG_ESTRELLA_DESEO;
+
+    estrella.addEventListener("click", (evento) => {
+      evento.stopPropagation();
+      mostrarBurbujaDeseo(deseo, estrella);
+    });
+
+    capaDeseos.appendChild(estrella);
+  });
+
+  // Si algún deseo antiguo no tenía posición, se fija y se guarda para que las
+  // estrellas no se muevan entre visitas.
+  if (posicionesNuevas) guardarDeseos();
+
+  actualizarResumenDeseos();
+}
+
+function mostrarBurbujaDeseo(deseo, estrella) {
+  if (!deseo || !estrella) return;
+
+  const ar = app.getBoundingClientRect();
+  const r = estrella.getBoundingClientRect();
+
+  burbujaDeseo.textContent = deseo.texto;
+  burbujaDeseo.classList.remove("abajo");
+  burbujaDeseo.classList.add("visible");
+
+  const ancho = burbujaDeseo.offsetWidth;
+  const alto = burbujaDeseo.offsetHeight;
+  let x = r.left - ar.left + r.width / 2;
+  let y = r.top - ar.top - Math.max(10, r.height * 0.9);
+
+  x = limitar(x, ancho / 2 + 8, Math.max(ancho / 2 + 8, ar.width - ancho / 2 - 8));
+
+  if (y - alto < 8) {
+    y = r.bottom - ar.top + Math.max(10, r.height * 0.9);
+    burbujaDeseo.classList.add("abajo");
+  }
+
+  burbujaDeseo.style.left = x + "px";
+  burbujaDeseo.style.top = y + "px";
+
+  clearTimeout(temporizadorBurbuja);
+  temporizadorBurbuja = setTimeout(() => {
+    burbujaDeseo.classList.remove("visible");
+  }, 5200);
+}
+
+function lanzarEstrellaFugaz() {
+  const sinMovimiento = window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (sinMovimiento) return;
+
+  estrellaFugaz.classList.remove("vuela");
+  void estrellaFugaz.offsetWidth;
+  estrellaFugaz.classList.add("vuela");
+  setTimeout(() => estrellaFugaz.classList.remove("vuela"), 1700);
+}
+
+function mostrarFormularioDeseo() {
+  deseoForm.hidden = false;
+  deseoExito.hidden = true;
+  deseoTexto.value = "";
+  deseoNota.textContent = "";
+  actualizarResumenDeseos();
+}
+
+function abrirDeseo() {
+  focoAnteriorDeseo = document.activeElement;
+
+  cancelarSalida();
+  clearTimeout(temporizadorBurbuja);
+  burbujaDeseo.classList.remove("visible");
+
+  // El modo deseo es un momento de calma: se apaga el jingle y se retira la
+  // tarjeta para que el pesebre quede limpio detrás del formulario.
+  if (figuraActiva !== null) desactivarEscenario();
+  detenerJingle();
+
+  mostrarFormularioDeseo();
+  deseoOverlay.classList.add("visible");
+  deseoOverlay.setAttribute("aria-hidden", "false");
+  lanzarEstrellaFugaz();
+
+  // En móvil, enfocar abre el teclado: es lo que el usuario espera al pedir
+  // un deseo. Se retrasa para que la animación no se corte.
+  setTimeout(() => {
+    try { deseoTexto.focus(); } catch (e) { /* sin foco */ }
+  }, 380);
+}
+
+function cerrarDeseo() {
+  deseoOverlay.classList.remove("visible");
+  deseoOverlay.setAttribute("aria-hidden", "true");
+
+  if (focoAnteriorDeseo && typeof focoAnteriorDeseo.focus === "function") {
+    try { focoAnteriorDeseo.focus({ preventScroll: true }); } catch (e) { /* sin foco */ }
+  }
+  focoAnteriorDeseo = null;
+}
+
+function guardarDeseoSecreto() {
+  const texto = deseoTexto.value.replace(/\s+/g, " ").trim();
+
+  if (texto.length < 2) {
+    deseoNota.textContent = "Escribe al menos una palabra para tu deseo.";
+    try { deseoTexto.focus(); } catch (e) { /* sin foco */ }
+    return;
+  }
+
+  if (deseos.length >= MAX_DESEOS) {
+    deseoNota.textContent = "El pesebre ya tiene muchas estrellas. Borra algún deseo para añadir otro.";
+    return;
+  }
+
+  const semilla = (Date.now() ^ (deseos.length * 2654435761)) >>> 0;
+  const pos = posicionParaDeseo(semilla);
+
+  deseos.push({
+    texto: texto.slice(0, 120),
+    fecha: Date.now(),
+    x: pos.x,
+    y: pos.y
+  });
+
+  guardarDeseos();
+  renderizarDeseos();
+
+  ultimoDeseoIndice = deseos.length - 1;
+  deseoExitoTexto.textContent = "“" + deseos[ultimoDeseoIndice].texto + "”";
+
+  deseoForm.hidden = true;
+  deseoExito.hidden = false;
+  lanzarEstrellaFugaz();
+}
+
+function verDeseoEnElArbol(indice) {
+  const estrella = capaDeseos.querySelector('[data-indice="' + indice + '"]');
+  cerrarDeseo();
+
+  if (!estrella || !deseos[indice]) return;
+
+  estrella.classList.remove("nueva");
+  void estrella.offsetWidth;
+  estrella.classList.add("nueva");
+
+  setTimeout(() => {
+    mostrarBurbujaDeseo(deseos[indice], estrella);
+  }, 220);
+
+  setTimeout(() => estrella.classList.remove("nueva"), 1400);
+}
+
+function borrarTodosLosDeseos() {
+  if (!deseos.length) return;
+
+  if (!esperandoBorradoDeseos) {
+    esperandoBorradoDeseos = true;
+    deseoBorrar.textContent = "¿Seguro? Pulsa otra vez";
+    deseoBorrar.classList.add("peligro");
+    clearTimeout(temporizadorBorradoDeseos);
+    temporizadorBorradoDeseos = setTimeout(() => {
+      esperandoBorradoDeseos = false;
+      deseoBorrar.textContent = "Borrar todos";
+      deseoBorrar.classList.remove("peligro");
+    }, 3600);
+    return;
+  }
+
+  deseos = [];
+  ultimoDeseoIndice = -1;
+  guardarDeseos();
+  renderizarDeseos();
+
+  clearTimeout(temporizadorBurbuja);
+  burbujaDeseo.classList.remove("visible");
+  esperandoBorradoDeseos = false;
+  deseoBorrar.textContent = "Borrar todos";
+  deseoBorrar.classList.remove("peligro");
+
+  mostrarFormularioDeseo();
+   deseoNota.textContent = "Los deseos se han borrado del pesebre.";
+}
+
+function construirSugerenciasDeseos() {
+  deseoChips.innerHTML = "";
+
+  SUGERENCIAS_DESEOS.forEach((idea) => {
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "deseo__chip";
+    boton.textContent = idea;
+    boton.addEventListener("click", () => {
+      deseoTexto.value = idea;
+      deseoNota.textContent = "";
+      try { deseoTexto.focus({ preventScroll: true }); } catch (e) { /* sin foco */ }
+    });
+    deseoChips.appendChild(boton);
+  });
+}
+
+function iniciarDeseos() {
+  deseos = cargarDeseos();
+  construirSugerenciasDeseos();
+  renderizarDeseos();
+
+  btnDeseo.addEventListener("click", abrirDeseo);
+  deseoCerrar.addEventListener("click", cerrarDeseo);
+  deseoCancelar.addEventListener("click", cerrarDeseo);
+  deseoCerrar2.addEventListener("click", cerrarDeseo);
+  deseoGuardar.addEventListener("click", guardarDeseoSecreto);
+  deseoVer.addEventListener("click", () => verDeseoEnElArbol(ultimoDeseoIndice));
+  deseoBorrar.addEventListener("click", borrarTodosLosDeseos);
+
+  deseoOverlay.addEventListener("click", (evento) => {
+    if (evento.target === deseoOverlay) cerrarDeseo();
+  });
+
+  deseoOverlay.addEventListener("keydown", (evento) => {
+    if (evento.key === "Escape") {
+      evento.stopPropagation();
+      cerrarDeseo();
+      return;
+    }
+
+    // Mantener el foco dentro del diálogo mientras esté abierto.
+    if (evento.key !== "Tab") return;
+
+    const focos = [...deseoOverlay.querySelectorAll(
+      'button:not([hidden]), textarea:not([hidden]), input:not([hidden]), select:not([hidden]), a[href], [tabindex]:not([tabindex="-1"])'
+    )].filter((el) => !el.disabled && el.offsetParent !== null);
+    if (!focos.length) return;
+
+    const primero = focos[0];
+    const ultimo = focos[focos.length - 1];
+
+    if (evento.shiftKey && document.activeElement === primero) {
+      evento.preventDefault();
+      ultimo.focus();
+    } else if (!evento.shiftKey && document.activeElement === ultimo) {
+      evento.preventDefault();
+      primero.focus();
+    }
+  });
+
+  deseoTexto.addEventListener("keydown", (evento) => {
+    if ((evento.ctrlKey || evento.metaKey) && evento.key === "Enter") {
+      evento.preventDefault();
+      guardarDeseoSecreto();
+    }
+  });
+}
+
+/* ============================================================================
+   8) VENGALAS
+   Cinco luces de chispa de colores que se encienden al activar "Luz" y se
+   apagan al volver al estado de reposo. Se dibujan en un canvas transparente.
+   ============================================================================ */
+
+const lienzoVengalas = document.getElementById("vengalas");
+const ctxVengalas = lienzoVengalas.getContext("2d");
+
+/* Cada vengala: posición en % del escenario y color RGB. */
+const VENGALAS = [
+  { x: 10, y: 50, color: [255, 210, 90] },   // dorado
+  { x: 50, y: 27, color: [255, 90, 120] },   // rojo
+  { x: 18, y: 30, color: [90, 215, 255] },   // cian
+  { x: 84, y: 28, color: [185, 120, 255] },  // violeta
+  { x: 96, y: 55, color: [120, 255, 150] }   // verde
+];
+
+const MAX_PARTICULAS_VENGALA = 500;
+
+let vengalasEncendidas = false;
+let rafVengalas = 0;
+let ultimoFrameVengalas = 0;
+let particulasVengala = [];
+let anchoVengalas = 0;
+let altoVengalas = 0;
+let dprVengalas = 1;
+
+const movimientoReducido = window.matchMedia
+  ? window.matchMedia("(prefers-reduced-motion: reduce)")
+  : { matches: false };
+
+function dimensionarVengalas() {
+  const W = app.clientWidth;
+  const H = app.clientHeight;
+  if (!W || !H) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  anchoVengalas = W;
+  altoVengalas = H;
+  dprVengalas = dpr;
+  lienzoVengalas.width = Math.round(W * dpr);
+  lienzoVengalas.height = Math.round(H * dpr);
+}
+
+/* Una chispa: sale hacia arriba en abanico y cae con gravedad. */
+function crearChispa(vengala, W, H) {
+  const angulo = -Math.PI / 2 + (Math.random() - 0.5) * 2;
+  const velocidad = (70 + Math.random() * 110) * (H / 600);
+
+  return {
+    x: (vengala.x / 100) * W + (Math.random() - 0.5) * 5,
+    y: (vengala.y / 100) * H + (Math.random() - 0.5) * 5,
+    vx: Math.cos(angulo) * velocidad,
+    vy: Math.sin(angulo) * velocidad,
+    vida: 0.55 + Math.random() * 0.85,
+    edad: 0,
+    tam: 1 + Math.random() * 2,
+    color: vengala.color
+  };
+}
+
+/* Núcleo luminoso (la "cabeza" de cada vengala). */
+function dibujarNucleosVengala(t) {
+  const W = anchoVengalas;
+  const H = altoVengalas;
+
+  for (const v of VENGALAS) {
+    const x = (v.x / 100) * W;
+    const y = (v.y / 100) * H;
+    const pulso = 0.72 + 0.28 * Math.sin(t / 170 + v.x);
+    const radio = Math.max(12, Math.min(W, H) * 0.06) * pulso;
+    const [r, g, b] = v.color;
+
+    const grad = ctxVengalas.createRadialGradient(x, y, 0, x, y, radio);
+    grad.addColorStop(0, "rgba(" + r + "," + g + "," + b + ",.95)");
+    grad.addColorStop(0.35, "rgba(" + r + "," + g + "," + b + ",.32)");
+    grad.addColorStop(1, "rgba(" + r + "," + g + "," + b + ",0)");
+
+    ctxVengalas.fillStyle = grad;
+    ctxVengalas.beginPath();
+    ctxVengalas.arc(x, y, radio, 0, Math.PI * 2);
+    ctxVengalas.fill();
+  }
+}
+
+function bucleVengalas(t) {
+  // Si cambió el tamaño del escenario, reajustar el lienzo.
+  if (app.clientWidth !== anchoVengalas || app.clientHeight !== altoVengalas) {
+    dimensionarVengalas();
+  }
+
+  const W = anchoVengalas;
+  const H = altoVengalas;
+  const dt = ultimoFrameVengalas
+    ? Math.min(0.05, (t - ultimoFrameVengalas) / 1000)
+    : 0.016;
+  ultimoFrameVengalas = t;
+
+  ctxVengalas.setTransform(dprVengalas, 0, 0, dprVengalas, 0, 0);
+  ctxVengalas.clearRect(0, 0, W, H);
+  ctxVengalas.globalCompositeOperation = "lighter";
+
+  // Con movimiento reducido solo se muestran los núcleos, sin chispas.
+  if (movimientoReducido.matches) {
+    dibujarNucleosVengala(t);
+    rafVengalas = vengalasEncendidas ? requestAnimationFrame(bucleVengalas) : 0;
+    return;
+  }
+
+  // Emisión continua mientras estén encendidas.
+  if (vengalasEncendidas) {
+    for (const v of VENGALAS) {
+      const cuantas = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < cuantas; i++) {
+        if (particulasVengala.length < MAX_PARTICULAS_VENGALA) {
+          particulasVengala.push(crearChispa(v, W, H));
+        }
+      }
+    }
+  }
+
+  dibujarNucleosVengala(t);
+
+  // Actualizar y dibujar las chispas.
+  for (let i = particulasVengala.length - 1; i >= 0; i--) {
+    const p = particulasVengala[i];
+    p.edad += dt;
+
+    if (p.edad >= p.vida) {
+      particulasVengala.splice(i, 1);
+      continue;
+    }
+
+    p.vy += 170 * dt;        // gravedad
+    p.vx *= (1 - 1.4 * dt);  // aire
+    p.vy *= (1 - 0.5 * dt);
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+
+    const alfa = 1 - p.edad / p.vida;
+    const [r, g, b] = p.color;
+
+    // Estela de color.
+    ctxVengalas.strokeStyle = "rgba(" + r + "," + g + "," + b + "," + (alfa * 0.95) + ")";
+    ctxVengalas.lineWidth = p.tam * 1.15;
+    ctxVengalas.beginPath();
+    ctxVengalas.moveTo(p.x - p.vx * 0.025, p.y - p.vy * 0.025);
+    ctxVengalas.lineTo(p.x, p.y);
+    ctxVengalas.stroke();
+
+    // Halo de color (la chispa se ve de su color).
+    ctxVengalas.fillStyle = "rgba(" + r + "," + g + "," + b + "," + (alfa * 0.85) + ")";
+    ctxVengalas.beginPath();
+    ctxVengalas.arc(p.x, p.y, p.tam * 1.7, 0, Math.PI * 2);
+    ctxVengalas.fill();
+
+    // Núcleo blanco tenue.
+    ctxVengalas.fillStyle = "rgba(255,255,255," + (alfa * 0.5) + ")";
+    ctxVengalas.beginPath();
+    ctxVengalas.arc(p.x, p.y, p.tam * 0.5, 0, Math.PI * 2);
+    ctxVengalas.fill();
+  }
+
+  // Al apagarse, seguir hasta que mueran las últimas chispas.
+  if (!vengalasEncendidas && particulasVengala.length === 0) {
+    ctxVengalas.clearRect(0, 0, W, H);
+    rafVengalas = 0;
+    ultimoFrameVengalas = 0;
+    return;
+  }
+
+  rafVengalas = requestAnimationFrame(bucleVengalas);
+}
+
+function iniciarVengalas() {
+  if (vengalasEncendidas) return;
+
+  vengalasEncendidas = true;
+  dimensionarVengalas();
+  lienzoVengalas.classList.add("activa");
+
+  if (!rafVengalas) {
+    ultimoFrameVengalas = 0;
+    rafVengalas = requestAnimationFrame(bucleVengalas);
+  }
+}
+
+function detenerVengalas() {
+  if (!vengalasEncendidas) return;
+
+  vengalasEncendidas = false;
+  lienzoVengalas.classList.remove("activa");
+  // El bucle sigue hasta que se apaguen las chispas restantes.
+}
+
+/* ============================================================================
+   9) ARRANQUE
+   ============================================================================ */
+
+function iniciar() {
+  const geo = obtenerGeometria();
+  app.style.setProperty("--u", (geo.W / 100) + "px");
+
+  // Inicializar elementos estáticos y de control
+  if (staticJingleRed) {
+    staticJingleRed.src = RUTAS.bolas + "/Luz.png"; // (ya no se muestra como elemento fijo)
+    staticJingleRed.classList.remove("fade-out");
+  }
+
+  tooltip.style.opacity = 0;
+  tooltip.style.visibility = "hidden";
+  tooltip.style.transform = "translate(-50%, -100%)"; // Posición inicial arriba
+
+  iniciarFondo();
+  precargarFondos();
+  aplicarVariablesDeZona(geo);
+  recalcularDisposicion();
+  cargarJingle(RUTAS.jingleInicial);
+  // Estado de reposo: Red.png de fondo con el video Red.mp4 a la vista.
+  video.classList.add("visible");
+
+  // Estrellas de deseos y controles del modo deseo.
+  iniciarDeseos();
+
+  // Pista inicial: "toca/pasa el cursor sobre la estrella".
+  iniciarPistaJingle();
+
+  // Tarjeta: si falta la imagen de una bola, se oculta el icono.
+  tarjetaIcono.addEventListener("error", () => {
+    tarjetaIcono.style.visibility = "hidden";
+  });
+
+  // Detección unificada de ratón y dedo.
+  app.addEventListener("pointermove", manejarPuntero, { passive: true });
+  app.addEventListener("pointerdown", alPresionar, { passive: true });
+  app.addEventListener("pointerup", alSoltar, { passive: true });
+  app.addEventListener("click", alHacerClic, { passive: true });
+  app.addEventListener("pointercancel", cancelarToque, { passive: true });
+  app.addEventListener("pointerleave", alSalirEscenario);
+
+  // Controles del reproductor.
+
+  // Fallback silencioso si un jingle no existe.
+  video.addEventListener("error", manejarErrorJingle);
+  video.addEventListener("canplay", reproducirCuandoEsteListo);
+  video.addEventListener("loadeddata", reproducirCuandoEsteListo);
+  video.addEventListener("ended", manejarFinJingle);
+  audio.addEventListener("canplay", reproducirCuandoEsteListo);
+  audio.addEventListener("loadeddata", reproducirCuandoEsteListo);
+  audio.addEventListener("error", manejarErrorJingle);
+  audio.addEventListener("ended", manejarFinJingle);
+
+  // Recalcular al redimensionar o cambiar de orientación.
+  window.addEventListener("resize", programarRecalculo);
+  window.addEventListener("orientationchange", () => {
+    setTimeout(recalcularDisposicion, 320);
+  });
+
+  // Al ocultar la pestaña no debe seguir sonando nada.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      pausarJingle();
+      // Resetear estado si es necesario, o solo pausar.
+    }
+  });
+}
+
+iniciar();
+</script>
+</body>
+</html>
